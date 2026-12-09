@@ -1,0 +1,65 @@
+package org.course_project.order_service.kafka;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.Optional;
+import org.course_project.order_service.entity.Order;
+import org.course_project.order_service.entity.OrderStatus;
+import org.course_project.order_service.event.CreatePaymentEvent;
+import org.course_project.order_service.repository.OrderRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class PaymentEventConsumerTest {
+
+  @Mock
+  private OrderRepository orderRepository;
+
+  @InjectMocks
+  private PaymentEventConsumer consumer;
+
+  @Test
+  void successfulPaymentCompletesItsOrder() {
+    Order order = order(31L, 7L);
+    when(orderRepository.findByIdAndDeletedFalse(31L)).thenReturn(Optional.of(order));
+
+    consumer.handlePaymentCreated(new CreatePaymentEvent("payment-1", 31L, 7L, "SUCCESS"));
+
+    verify(orderRepository).save(order);
+    org.junit.jupiter.api.Assertions.assertEquals(OrderStatus.COMPLETED, order.getStatus());
+  }
+
+  @Test
+  void failedPaymentCancelsItsOrder() {
+    Order order = order(31L, 7L);
+    when(orderRepository.findByIdAndDeletedFalse(31L)).thenReturn(Optional.of(order));
+
+    consumer.handlePaymentCreated(new CreatePaymentEvent("payment-1", 31L, 7L, "FAILED"));
+
+    org.junit.jupiter.api.Assertions.assertEquals(OrderStatus.CANCELLED, order.getStatus());
+  }
+
+  @Test
+  void rejectsPaymentEventForDifferentOrderOwner() {
+    Order order = order(31L, 7L);
+    when(orderRepository.findByIdAndDeletedFalse(31L)).thenReturn(Optional.of(order));
+
+    assertThrows(IllegalArgumentException.class,
+        () -> consumer.handlePaymentCreated(
+            new CreatePaymentEvent("payment-1", 31L, 99L, "SUCCESS")));
+  }
+
+  private Order order(Long orderId, Long userId) {
+    Order order = new Order();
+    order.setId(orderId);
+    order.setUserId(userId);
+    order.setStatus(OrderStatus.CREATED);
+    return order;
+  }
+}

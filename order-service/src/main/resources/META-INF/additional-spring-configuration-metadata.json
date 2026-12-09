@@ -1,0 +1,14 @@
+{
+  "properties": [
+    {
+      "name": "app.kafka.consumer.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enables or disables the Kafka consumer."
+    },
+    {
+      "name": "app.kafka.create-payment-topic",
+      "type": "java.lang.String",
+      "description": "Kafka topic for payment events."
+    }
+  ]
+}
