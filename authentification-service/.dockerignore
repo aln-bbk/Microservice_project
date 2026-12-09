@@ -1,0 +1,6 @@
+.git
+.idea
+target
+.env
+src/main/resources/keys/private.pem
+secrets/
