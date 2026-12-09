@@ -1,0 +1,30 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-payments-collection
+      author: payment-service
+      comment: Create payments collection and validate document structure
+      changes:
+        - createCollection:
+            collectionName: payments
+            options: |
+              {
+                "validator": {
+                  "$jsonSchema": {
+                    "bsonType": "object",
+                    "required": ["order_id", "user_id", "status", "timestamp", "payment_amount"],
+                    "properties": {
+                      "_id": { "bsonType": ["objectId", "string"] },
+                      "order_id": { "bsonType": "long", "description": "Order identifier" },
+                      "user_id": { "bsonType": "long", "description": "Owner user identifier" },
+                      "status": { "bsonType": "string", "enum": ["PENDING", "SUCCESS", "FAILED"] },
+                      "timestamp": { "bsonType": "date" },
+                      "payment_amount": { "bsonType": "decimal", "minimum": 0 }
+                    }
+                  }
+                },
+                "validationLevel": "strict",
+                "validationAction": "error"
+              }
+      rollback:
+        - dropCollection:
+            collectionName: payments

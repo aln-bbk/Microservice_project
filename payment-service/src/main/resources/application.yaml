@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: payment-service
+
+  mongodb:
+    uri: ${PAYMENT_MONGODB_URI:mongodb://localhost:27017/payment_service}
+
+  data:
+    mongodb:
+      auto-index-creation: false
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+server:
+  port: ${PAYMENT_SERVICE_PORT:8083}
+
+app:
+  liquibase:
+    enabled: ${PAYMENT_LIQUIBASE_ENABLED:true}
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+  jwt:
+    issuer: ${JWT_ISSUER:https://auth.example.com}
+    jwk-set-uri: ${AUTH_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+
+  order-service:
+    url: ${ORDER_SERVICE_URL:http://localhost:8082}
+
+  random-number:
+    url: ${RANDOM_NUMBER_API_URL:https://www.randomnumberapi.com/api/v1.0/random?min=0&max=100000&count=1}
+
+  kafka:
+    create-payment-topic: ${KAFKA_CREATE_PAYMENT_TOPIC:CREATE_PAYMENT}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

@@ -1,0 +1,15 @@
+
+{
+  "properties": [
+    {
+      "name": "app.liquibase.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enables or disables MongoDB Liquibase migrations."
+    },
+    {
+      "name": "app.liquibase.change-log",
+      "type": "java.lang.String",
+      "description": "Path to the Liquibase master changelog."
+    }
+  ]
+}
