@@ -29,6 +29,8 @@ public class Payment {
   @Field("status")
   private PaymentStatus status;
 
+  private boolean eventPublished = false;
+
   @Field("timestamp")
   private Instant timestamp;
 

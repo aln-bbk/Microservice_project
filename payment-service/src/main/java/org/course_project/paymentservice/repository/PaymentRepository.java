@@ -1,5 +1,6 @@
 package org.course_project.paymentservice.repository;
 
+import java.util.Collection;
 import java.util.List;
 import org.course_project.paymentservice.entity.Payment;
 import org.course_project.paymentservice.entity.PaymentStatus;
@@ -19,5 +20,10 @@ public interface PaymentRepository extends MongoRepository<Payment, String> {
 
   List<Payment> findByOrderIdAndStatus(Long orderId, PaymentStatus status);
 
-  List<Payment> findByUserIdAndOrderIdAndStatus(Long userId, Long orderId, PaymentStatus status);
+  List<Payment> findByUserIdAndOrderIdAndStatus(Long userId, Long orderId,
+                                                PaymentStatus status);
+
+  List<Payment> findByEventPublishedFalseAndStatusIn(
+      Collection<PaymentStatus> statuses
+  );
 }

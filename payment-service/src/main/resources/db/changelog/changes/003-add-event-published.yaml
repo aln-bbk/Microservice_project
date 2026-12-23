@@ -1,0 +1,94 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-add-event-published
+      author: payment-service
+      comment: Add eventPublished field for Embedded Outbox Pattern
+      changes:
+        # Add eventPublished to the collection JSON Schema validator
+        - runCommand:
+            command: |
+              {
+                "collMod": "payments",
+                "validator": {
+                  "$jsonSchema": {
+                    "bsonType": "object",
+                    "required": [
+                      "order_id",
+                      "user_id",
+                      "status",
+                      "timestamp",
+                      "payment_amount",
+                      "eventPublished"
+                    ],
+                    "properties": {
+                      "_id": {
+                        "bsonType": ["objectId", "string"]
+                      },
+                      "order_id": {
+                        "bsonType": "long",
+                        "description": "Order identifier"
+                      },
+                      "user_id": {
+                        "bsonType": "long",
+                        "description": "Owner user identifier"
+                      },
+                      "status": {
+                        "bsonType": "string",
+                        "enum": ["PENDING", "SUCCESS", "FAILED"]
+                      },
+                      "timestamp": {
+                        "bsonType": "date"
+                      },
+                      "payment_amount": {
+                        "bsonType": "decimal",
+                        "minimum": 0
+                      },
+                      "eventPublished": {
+                        "bsonType": "bool",
+                        "description": "Indicates whether the payment event was published to Kafka"
+                      }
+                    }
+                  }
+                },
+                "validationLevel": "strict",
+                "validationAction": "error"
+              }
+
+        # Initialize the field in existing payment documents
+        - runCommand:
+            command: |
+              {
+                "update": "payments",
+                "updates": [
+                  {
+                    "q": {
+                      "eventPublished": {
+                        "$exists": false
+                      }
+                    },
+                    "u": {
+                      "$set": {
+                        "eventPublished": false
+                      }
+                    },
+                    "multi": true
+                  }
+                ]
+              }
+      rollback:
+        - runCommand:
+            command: |
+              {
+                "update": "payments",
+                "updates": [
+                  {
+                    "q": {},
+                    "u": {
+                      "$unset": {
+                        "eventPublished": ""
+                      }
+                    },
+                    "multi": true
+                  }
+                ]
+              }

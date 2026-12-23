@@ -31,37 +31,42 @@ public class PaymentProcessingService {
 
   @Async("paymentTaskExecutor")
   public void process(String paymentId) {
+
     Payment payment = repository.findById(paymentId).orElse(null);
-    if (payment == null || payment.getStatus() != PaymentStatus.PENDING) {
+
+    if (payment == null ||
+        payment.getStatus() != PaymentStatus.PENDING) {
       return;
     }
+
     try {
-      payment.setStatus(PaymentStatus.fromRandomNumber(randomNumberClient.nextNumber()));
+      payment.setStatus(
+          PaymentStatus.fromRandomNumber(
+              randomNumberClient.nextNumber()
+          )
+      );
     } catch (RuntimeException exception) {
-      logger.error("Could not retrieve random number for payment {}; marking it failed",
-          paymentId, exception);
+
+      logger.error(
+          "Could not retrieve random number for payment {}",
+          paymentId,
+          exception
+      );
+
       payment.setStatus(PaymentStatus.FAILED);
     }
-    Payment saved = repository.save(payment);
-    producer.send(new CreatePaymentEvent(
-        saved.getId(),
-        saved.getOrderId(),
-        saved.getUserId(),
-        saved.getStatus()
-    )).whenComplete((result, error) -> {
 
-      if (error != null) {
-        logger.error(
-            "Failed to publish payment {} event to Kafka",
-            saved.getId(),
-            error
-        );
-      } else {
-        logger.info(
-            "Payment {} event successfully published to Kafka",
-            saved.getId()
-        );
-      }
-    });
+    // Event is not published yet.
+    payment.setEventPublished(false);
+
+    // Save payment and its pending-event state together.
+    repository.save(payment);
+
+    logger.info(
+        "Payment {} processed with status {}. Event is pending publication.",
+        payment.getId(),
+        payment.getStatus()
+    );
   }
+
 }

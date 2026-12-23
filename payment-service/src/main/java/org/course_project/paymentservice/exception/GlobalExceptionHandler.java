@@ -21,9 +21,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-  /**
-   * Платеж или другой запрашиваемый объект не найден.
-   */
+
   @ExceptionHandler(PaymentNotFoundException.class)
   public ResponseEntity<ApiError> handleEntityNotFound(
       PaymentNotFoundException exception
@@ -34,9 +32,7 @@ public class GlobalExceptionHandler {
     );
   }
 
-  /**
-   * Пользователь не имеет доступа к ресурсу.
-   */
+
   @ExceptionHandler(AccessDeniedException.class)
   public ResponseEntity<ApiError> handleAccessDenied(
       AccessDeniedException exception
@@ -47,9 +43,7 @@ public class GlobalExceptionHandler {
     );
   }
 
-  /**
-   * Некорректные параметры запроса или бизнес-правила.
-   */
+
   @ExceptionHandler(IllegalArgumentException.class)
   public ResponseEntity<ApiError> handleIllegalArgument(
       IllegalArgumentException exception
@@ -60,9 +54,7 @@ public class GlobalExceptionHandler {
     );
   }
 
-  /**
-   * Ошибки валидации DTO с помощью @Valid.
-   */
+
   @ExceptionHandler(MethodArgumentNotValidException.class)
   public ResponseEntity<ApiError> handleValidation(
       MethodArgumentNotValidException exception
@@ -90,9 +82,7 @@ public class GlobalExceptionHandler {
         .body(response);
   }
 
-  /**
-   * Ошибки проверки параметров методов.
-   */
+
   @ExceptionHandler(ConstraintViolationException.class)
   public ResponseEntity<ApiError> handleConstraintViolation(
       ConstraintViolationException exception
@@ -103,9 +93,7 @@ public class GlobalExceptionHandler {
     );
   }
 
-  /**
-   * Некорректный JSON или неправильный тип данных в запросе.
-   */
+
   @ExceptionHandler(HttpMessageNotReadableException.class)
   public ResponseEntity<ApiError> handleInvalidJson(
       HttpMessageNotReadableException exception
@@ -116,9 +104,7 @@ public class GlobalExceptionHandler {
     );
   }
 
-  /**
-   * Все остальные непредвиденные ошибки.
-   */
+
   @ExceptionHandler(Exception.class)
   public ResponseEntity<ApiError> handleUnexpectedException(
       Exception exception
