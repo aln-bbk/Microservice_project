@@ -46,6 +46,15 @@ databaseChangeLog:
                       "eventPublished": {
                         "bsonType": "bool",
                         "description": "Indicates whether the payment event was published to Kafka"
+                      },
+                      "event_publishing_claimed_at": {
+                        "bsonType": ["date", "null"],
+                        "description": "Outbox publisher claim lease"
+                      },
+                      "event_published_status": {
+                        "bsonType": ["string", "null"],
+                        "enum": ["PENDING", "SUCCESS", "FAILED", null],
+                        "description": "Last payment status published by the outbox"
                       }
                     }
                   }

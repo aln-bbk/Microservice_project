@@ -29,7 +29,22 @@ public class Payment {
   @Field("status")
   private PaymentStatus status;
 
+  @Field("processing_attempts")
+  private int processingAttempts;
+
+  @Field("processing_claimed_at")
+  private Instant processingClaimedAt;
+
+  @Field("processing_claim_token")
+  private String processingClaimToken;
+
   private boolean eventPublished = false;
+
+  @Field("event_publishing_claimed_at")
+  private Instant eventPublishingClaimedAt;
+
+  @Field("event_published_status")
+  private PaymentStatus eventPublishedStatus;
 
   @Field("timestamp")
   private Instant timestamp;

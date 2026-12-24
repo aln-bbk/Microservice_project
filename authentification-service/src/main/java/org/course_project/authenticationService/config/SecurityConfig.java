@@ -32,7 +32,8 @@ public class SecurityConfig {
                 "/.well-known/jwks.json",
                 "/internal/credentials",
                 "/internal/credentials/**",
-                "/actuator/health"
+                "/actuator/health",
+                "/actuator/health/**"
             ).permitAll()
             .anyRequest().authenticated())
         .exceptionHandling(exceptions -> exceptions

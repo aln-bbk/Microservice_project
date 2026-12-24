@@ -1,0 +1,75 @@
+databaseChangeLog:
+  - changeSet:
+      id: 004-add-processing-claim
+      author: payment-service
+      comment: Add retry and lease fields for atomic payment processing claims
+      changes:
+        - runCommand:
+            command: |
+              {
+                "collMod": "payments",
+                "validator": {
+                  "$jsonSchema": {
+                    "bsonType": "object",
+                    "required": [
+                      "order_id",
+                      "user_id",
+                      "status",
+                      "timestamp",
+                      "payment_amount",
+                      "eventPublished"
+                    ],
+                    "properties": {
+                      "_id": { "bsonType": ["objectId", "string"] },
+                      "order_id": { "bsonType": "long" },
+                      "user_id": { "bsonType": "long" },
+                      "status": {
+                        "bsonType": "string",
+                        "enum": ["PENDING", "SUCCESS", "FAILED"]
+                      },
+                      "timestamp": { "bsonType": "date" },
+                      "payment_amount": {
+                        "bsonType": "decimal",
+                        "minimum": 0
+                      },
+                      "eventPublished": { "bsonType": "bool" },
+                      "event_publishing_claimed_at": {
+                        "bsonType": ["date", "null"]
+                      },
+                      "event_published_status": {
+                        "bsonType": ["string", "null"],
+                        "enum": ["PENDING", "SUCCESS", "FAILED", null]
+                      },
+                      "processing_attempts": { "bsonType": "int" },
+                      "processing_claimed_at": {
+                        "bsonType": ["date", "null"]
+                      },
+                      "processing_claim_token": {
+                        "bsonType": ["string", "null"]
+                      }
+                    }
+                  }
+                },
+                "validationLevel": "strict",
+                "validationAction": "error"
+              }
+        - runCommand:
+            command: |
+              {
+                "update": "payments",
+                "updates": [
+                  {
+                    "q": {
+                      "processing_attempts": {
+                        "$exists": false
+                      }
+                    },
+                    "u": {
+                      "$set": {
+                        "processing_attempts": 0
+                      }
+                    },
+                    "multi": true
+                  }
+                ]
+              }

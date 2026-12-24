@@ -51,18 +51,23 @@ public class PaymentEventConsumer {
   @KafkaListener(topics = "${app.kafka.create-payment-topic:CREATE_PAYMENT}")
   @Transactional
   public void handlePaymentCreated(CreatePaymentEvent event) {
+    String eventId = event.eventId() == null
+          ? event.paymentId() + ":" + event.status()
+          : event.eventId();
+
     log.info(
-        "Received payment event: paymentId={}, orderId={}, status={}",
+        "Received payment event: eventId={}, paymentId={}, orderId={}, status={}",
+        eventId,
         event.paymentId(),
         event.orderId(),
         event.status()
     );
 
-    if (processedPaymentEventRepository.existsById(event.paymentId())) {
-      log.info(
-          "Payment event {} was already processed. Skipping.",
-          event.paymentId()
-      );
+    if (processedPaymentEventRepository.existsById(eventId)) {
+        log.info(
+            "Payment event {} was already processed. Skipping.",
+            eventId
+        );
       return;
     }
 
@@ -85,7 +90,7 @@ public class PaymentEventConsumer {
     order.setStatus(newStatus);
     orderRepository.save(order);
     processedPaymentEventRepository.saveAndFlush(
-        new ProcessedPaymentEvent(event.paymentId()));
+        new ProcessedPaymentEvent(eventId));
   }
 
   @DltHandler
@@ -94,8 +99,13 @@ public class PaymentEventConsumer {
       @Header(KafkaHeaders.RECEIVED_TOPIC) String topic,
       @Header(KafkaHeaders.EXCEPTION_MESSAGE) String errorMessage) {
 
+    String eventId = event.eventId() == null
+        ? event.paymentId() + ":" + event.status()
+        : event.eventId();
+
     log.error(
-        "Payment event moved to DLT. paymentId={}, orderId={}, topic={}, reason={}",
+        "Payment event moved to DLT. eventId={}, paymentId={}, orderId={}, topic={}, reason={}",
+        eventId,
         event.paymentId(),
         event.orderId(),
         topic,

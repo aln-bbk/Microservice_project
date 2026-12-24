@@ -10,29 +10,33 @@ spring:
         webflux:
           routes:
             - id: authentication-service
-              uri: ${AUTH_SERVICE_URL:http://auth-app:8081}
+              uri: ${AUTH_SERVICE_URL:http://auth-service:8081}
               predicates:
                 - Path=/api/auth/**
             - id: user-service
-              uri: ${USER_SERVICE_URL:http://app:8080}
+              uri: ${USER_SERVICE_URL:http://user-service:8080}
               predicates:
                 - Path=/api/users/**,/api/cards/**
             - id: payment-service
-              uri: ${PAYMENT_SERVICE_URL:http://payment-app:8083}
+              uri: ${PAYMENT_SERVICE_URL:http://payment-service:8083}
               predicates:
                 - Path=/api/payments/**
             - id: order-service
-              uri: ${ORDER_SERVICE_URL:http://order-app:8082}
+              uri: ${ORDER_SERVICE_URL:http://order-service:8082}
               predicates:
                 - Path=/api/orders/**,/api/items/**
 
 app:
   jwt:
     public-key-location: ${JWT_PUBLIC_KEY_LOCATION:classpath:keys/public.pem}
-    issuer: ${JWT_ISSUER:auth-service}
+    issuer: ${JWT_ISSUER:https://auth.example.com}
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true

@@ -59,6 +59,7 @@ public class GatewaySecurityConfig {
         .csrf(ServerHttpSecurity.CsrfSpec::disable)
         .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
         .authorizeExchange(exchanges -> exchanges
+            .pathMatchers("/actuator/health", "/actuator/health/**").permitAll()
             .pathMatchers(HttpMethod.POST,
                 "/api/auth/login",
                 "/api/users/register"

@@ -7,10 +7,14 @@ import org.course_project.order_service.dto.ItemResponse;
 import org.course_project.order_service.dto.ItemUpdateRequest;
 import org.course_project.order_service.dto.OrderResponse;
 import org.course_project.order_service.dto.UpdateOrderRequest;
+import org.course_project.order_service.entity.Order;
 import org.course_project.order_service.entity.OrderStatus;
+import org.course_project.order_service.event.CreatePaymentEvent;
 import org.course_project.order_service.exception.NotFoundException;
+import org.course_project.order_service.kafka.PaymentEventConsumer;
 import org.course_project.order_service.repository.ItemRepository;
 import org.course_project.order_service.repository.OrderRepository;
+import org.course_project.order_service.repository.ProcessedPaymentEventRepository;
 import org.course_project.order_service.service.ItemService;
 import org.course_project.order_service.service.OrderService;
 import org.junit.jupiter.api.AfterAll;
@@ -96,6 +100,9 @@ class OrderServiceIntegrationTest {
   @Autowired
   OrderRepository orderRepository;
 
+  @Autowired
+  ProcessedPaymentEventRepository processedPaymentEventRepository;
+
   @AfterAll
   static void stopWireMock() {
     userService.stop();
@@ -107,8 +114,40 @@ class OrderServiceIntegrationTest {
 
     orderRepository.deleteAll();
     itemRepository.deleteAll();
+    processedPaymentEventRepository.deleteAll();
 
     userService.resetAll();
+  }
+
+  @Test
+  void duplicatePaymentEventUpdatesOrderOnlyOnce() {
+    Order order = new Order();
+    order.setUserId(USER_ID);
+    order.setUserEmail(USER_EMAIL);
+    order.setStatus(OrderStatus.CREATED);
+    order.setTotalPrice(new BigDecimal("19.99"));
+    Order savedOrder = orderRepository.saveAndFlush(order);
+
+    CreatePaymentEvent event = new CreatePaymentEvent(
+        "payment-duplicate-test:SUCCESS",
+        "payment-duplicate-test",
+        savedOrder.getId(),
+        USER_ID,
+        "SUCCESS"
+    );
+    PaymentEventConsumer paymentEventConsumer = new PaymentEventConsumer(
+        orderRepository,
+        processedPaymentEventRepository
+    );
+
+    paymentEventConsumer.handlePaymentCreated(event);
+    paymentEventConsumer.handlePaymentCreated(event);
+
+    assertEquals(
+        OrderStatus.COMPLETED,
+        orderRepository.findById(savedOrder.getId()).orElseThrow().getStatus()
+    );
+    assertEquals(1, processedPaymentEventRepository.count());
   }
 
 

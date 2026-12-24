@@ -3,7 +3,7 @@ spring:
     name: order-service
 
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
     consumer:
       group-id: order-service
       auto-offset-reset: earliest
@@ -37,7 +37,7 @@ server:
   port: ${ORDER_SERVICE_PORT:8082}
 
 user-service:
-  url: ${USER_SERVICE_URL:http://localhost:8080}
+  url: ${USER_SERVICE_URL:http://user-service:8080}
 
 resilience4j:
   circuitbreaker:
@@ -58,3 +58,14 @@ app:
   jwt:
     issuer: ${JWT_ISSUER:https://auth.example.com}
     public-key-location: ${JWT_PUBLIC_KEY_LOCATION:classpath:keys/public.pem}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never

@@ -1,138 +1,138 @@
 package org.course_project.paymentservice.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.mongodb.client.result.UpdateResult;
 import org.course_project.paymentservice.entity.Payment;
 import org.course_project.paymentservice.entity.PaymentStatus;
-import org.course_project.paymentservice.event.CreatePaymentEvent;
 import org.course_project.paymentservice.integration.RandomNumberClient;
-import org.course_project.paymentservice.kafka.PaymentProducer;
-import org.course_project.paymentservice.repository.PaymentRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 
 @ExtendWith(MockitoExtension.class)
 class PaymentProcessingServiceTest {
 
   @Mock
-  private PaymentRepository repository;
+  private MongoTemplate mongoTemplate;
 
   @Mock
   private RandomNumberClient randomNumberClient;
-
-  @Mock
-  private PaymentProducer producer;
 
   @InjectMocks
   private PaymentProcessingService service;
 
   @Test
-  void evenNumberMarksPaymentSuccessfulAndPublishesEvent() {
-    Payment payment = pendingPayment();
-    when(repository.findById("payment-1")).thenReturn(Optional.of(payment));
+  void evenNumberMarksClaimedPaymentSuccessful() {
+    Payment payment = claimedPayment();
+    whenClaimReturns(payment);
     when(randomNumberClient.nextNumber()).thenReturn(4);
-    when(repository.save(payment)).thenReturn(payment);
-    when(producer.send(any(CreatePaymentEvent.class)))
-        .thenReturn(CompletableFuture.completedFuture(null));
+    when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), eq(Payment.class)))
+        .thenReturn(UpdateResult.acknowledged(1, 1L, null));
 
     service.process("payment-1");
 
-    verify(repository).save(payment);
-    verify(producer).send(new CreatePaymentEvent(
-        "payment-1", 5L, 8L, PaymentStatus.SUCCESS
-    ));
+    assertSavedStatus(PaymentStatus.SUCCESS);
   }
 
   @Test
-  void oddNumberMarksPaymentFailedAndPublishesEvent() {
-    Payment payment = pendingPayment();
-    when(repository.findById("payment-1")).thenReturn(Optional.of(payment));
+  void oddNumberMarksClaimedPaymentFailed() {
+    Payment payment = claimedPayment();
+    whenClaimReturns(payment);
     when(randomNumberClient.nextNumber()).thenReturn(3);
-    when(repository.save(payment)).thenReturn(payment);
-    when(producer.send(any(CreatePaymentEvent.class)))
-        .thenReturn(CompletableFuture.completedFuture(null));
+    when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), eq(Payment.class)))
+        .thenReturn(UpdateResult.acknowledged(1, 1L, null));
 
     service.process("payment-1");
 
-    verify(repository).save(payment);
-    verify(producer).send(new CreatePaymentEvent(
-        "payment-1", 5L, 8L, PaymentStatus.FAILED
-    ));
+    assertSavedStatus(PaymentStatus.FAILED);
   }
 
   @Test
-  void skipsMissingPayments() {
-    when(repository.findById("missing")).thenReturn(Optional.empty());
-
-    service.process("missing");
-
-    verifyNoInteractions(randomNumberClient, producer);
-    verify(repository, never()).save(any());
-  }
-
-  @Test
-  void skipsPaymentsThatAreNotPending() {
-    Payment payment = pendingPayment();
-    payment.setStatus(PaymentStatus.SUCCESS);
-    when(repository.findById("payment-1")).thenReturn(Optional.of(payment));
+  void skipsPaymentWhenAtomicClaimWasNotAcquired() {
+    when(mongoTemplate.findAndModify(
+        any(Query.class),
+        any(Update.class),
+        any(FindAndModifyOptions.class),
+        eq(Payment.class)
+    )).thenReturn(null);
 
     service.process("payment-1");
 
-    verifyNoInteractions(randomNumberClient, producer);
-    verify(repository, never()).save(any());
+    verify(randomNumberClient, never()).nextNumber();
+    verify(mongoTemplate, never())
+        .updateFirst(any(Query.class), any(Update.class), eq(Payment.class));
   }
 
   @Test
-  void marksPaymentFailedWhenRandomNumberServiceThrows() {
-    Payment payment = pendingPayment();
-    when(repository.findById("payment-1")).thenReturn(Optional.of(payment));
+  void marksClaimedPaymentFailedWhenRandomNumberServiceThrows() {
+    whenClaimReturns(claimedPayment());
     when(randomNumberClient.nextNumber())
         .thenThrow(new IllegalStateException("API unavailable"));
-    when(repository.save(payment)).thenReturn(payment);
-    when(producer.send(any(CreatePaymentEvent.class)))
-        .thenReturn(CompletableFuture.completedFuture(null));
+    when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), eq(Payment.class)))
+        .thenReturn(UpdateResult.acknowledged(1, 1L, null));
 
     service.process("payment-1");
 
-    verify(repository).save(payment);
-    verify(producer).send(new CreatePaymentEvent(
-        "payment-1", 5L, 8L, PaymentStatus.FAILED
-    ));
+    assertSavedStatus(PaymentStatus.FAILED);
   }
 
   @Test
-  void handlesKafkaPublicationFailureWithoutUndoingProcessedPayment() {
-    Payment payment = pendingPayment();
-    when(repository.findById("payment-1")).thenReturn(Optional.of(payment));
+  void leavesClaimForRecoveryWhenMongoCannotPersistResult() {
+    whenClaimReturns(claimedPayment());
     when(randomNumberClient.nextNumber()).thenReturn(2);
-    when(repository.save(payment)).thenReturn(payment);
-    when(producer.send(any(CreatePaymentEvent.class)))
-        .thenReturn(CompletableFuture.failedFuture(
-            new IllegalStateException("Kafka unavailable")
-        ));
+    when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), eq(Payment.class)))
+        .thenThrow(new IllegalStateException("MongoDB unavailable"));
 
     service.process("payment-1");
 
-    verify(repository).save(payment);
-    verify(producer).send(any(CreatePaymentEvent.class));
+    verify(mongoTemplate).updateFirst(any(Query.class), any(Update.class), eq(Payment.class));
   }
 
-  private Payment pendingPayment() {
+  private void whenClaimReturns(Payment payment) {
+    when(mongoTemplate.findAndModify(
+        any(Query.class),
+        any(Update.class),
+        any(FindAndModifyOptions.class),
+        eq(Payment.class)
+    )).thenReturn(payment);
+  }
+
+  private void assertSavedStatus(PaymentStatus expectedStatus) {
+    ArgumentCaptor<Update> updateCaptor = ArgumentCaptor.forClass(Update.class);
+    verify(mongoTemplate).updateFirst(
+        any(Query.class),
+        updateCaptor.capture(),
+        eq(Payment.class)
+    );
+    assertEquals(
+        expectedStatus,
+        updateCaptor.getValue().getUpdateObject()
+            .get("$set", org.bson.Document.class)
+            .get("status")
+    );
+  }
+
+  private Payment claimedPayment() {
     Payment payment = new Payment();
     payment.setId("payment-1");
     payment.setOrderId(5L);
     payment.setUserId(8L);
     payment.setStatus(PaymentStatus.PENDING);
+    payment.setProcessingAttempts(1);
+    payment.setProcessingClaimToken("claim-1");
     return payment;
   }
 }

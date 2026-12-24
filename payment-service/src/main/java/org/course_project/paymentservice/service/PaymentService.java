@@ -30,6 +30,7 @@ public class PaymentService {
     Payment payment = mapper.toEntity(request);
     payment.setUserId(userId);
     payment.setStatus(PaymentStatus.PENDING);
+    payment.setEventPublishedStatus(null);
     payment.setTimestamp(Instant.now());
     Payment saved = repository.save(payment);
     PaymentResponse acceptedResponse = mapper.toDto(saved);

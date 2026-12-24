@@ -1,0 +1,21 @@
+{
+  "spec": {
+    "template": {
+      "spec": {
+        "containers": [
+          {
+            "name": "mongodb",
+            "livenessProbe": {
+              "timeoutSeconds": 10,
+              "failureThreshold": 5
+            },
+            "readinessProbe": {
+              "timeoutSeconds": 10,
+              "failureThreshold": 5
+            }
+          }
+        ]
+      }
+    }
+  }
+}

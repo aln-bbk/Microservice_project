@@ -102,10 +102,10 @@ class GatewaySecurityIntegrationTest {
   }
 
   @Test
-  void actuatorEndpointAlsoRequiresToken() throws Exception {
+  void actuatorEndpointIsPublicWithoutToken() throws Exception {
     HttpResponse<String> response = get("/actuator/health", null);
 
-    assertEquals(401, response.statusCode());
+    assertEquals(200, response.statusCode());
   }
 
   @Test

@@ -12,8 +12,8 @@ import jakarta.persistence.Table;
 public class ProcessedPaymentEvent {
 
   @Id
-  @Column(name = "payment_id", nullable = false, updatable = false)
-  private String paymentId;
+  @Column(name = "event_id", nullable = false, updatable = false)
+  private String eventId;
 
   @Column(name = "processed_at", nullable = false)
   private Instant processedAt;
@@ -21,13 +21,13 @@ public class ProcessedPaymentEvent {
   protected ProcessedPaymentEvent() {
   }
 
-  public ProcessedPaymentEvent(String paymentId) {
-    this.paymentId = paymentId;
+  public ProcessedPaymentEvent(String eventId) {
+    this.eventId = eventId;
     this.processedAt = Instant.now();
   }
 
-  public String getPaymentId() {
-    return paymentId;
+  public String getEventId() {
+    return eventId;
   }
 
   public Instant getProcessedAt() {

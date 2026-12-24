@@ -12,8 +12,11 @@ import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.bson.Document;
 import org.course_project.paymentservice.dto.PaymentCreateRequest;
+import org.course_project.paymentservice.entity.Payment;
 import org.course_project.paymentservice.entity.PaymentStatus;
 import org.course_project.paymentservice.repository.PaymentRepository;
+import org.course_project.paymentservice.service.PaymentProcessingRecovery;
+import org.course_project.paymentservice.service.PaymentProcessingService;
 import org.course_project.paymentservice.service.PaymentService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,6 +70,12 @@ class PaymentFlowIntegrationTest {
 
   @Autowired
   private PaymentRepository paymentRepository;
+
+  @Autowired
+  private PaymentProcessingService processingService;
+
+  @Autowired
+  private PaymentProcessingRecovery processingRecovery;
 
   @BeforeEach
   void cleanAndStub() {
@@ -126,6 +135,76 @@ class PaymentFlowIntegrationTest {
       }
       assertTrue(received, "CREATE_PAYMENT event was not published");
     }
+  }
+
+  @Test
+  void concurrentlyRequestedProcessingClaimsPaymentOnlyOnce() throws Exception {
+    RANDOM_API.stubFor(get(urlPathEqualTo("/api/v1.0/random"))
+        .willReturn(okJson("[2]").withFixedDelay(750)));
+
+    var accepted = paymentService.create(
+        new PaymentCreateRequest(106L, new java.math.BigDecimal("20.00")),
+        42L);
+    for (int attempt = 0; attempt < 10; attempt++) {
+      processingService.process(accepted.id());
+    }
+
+    awaitStatus(accepted.id(), PaymentStatus.SUCCESS);
+    RANDOM_API.verify(1, getRequestedFor(urlPathEqualTo("/api/v1.0/random")));
+  }
+
+  @Test
+  void retriesPaymentAfterItsProcessingLeaseExpires() throws Exception {
+    Payment stalePayment = new Payment();
+    stalePayment.setOrderId(107L);
+    stalePayment.setUserId(42L);
+    stalePayment.setPaymentAmount(new java.math.BigDecimal("21.00"));
+    stalePayment.setStatus(PaymentStatus.PENDING);
+    stalePayment.setTimestamp(java.time.Instant.now().minus(
+        PaymentProcessingService.CLAIM_LEASE.multipliedBy(2)));
+    stalePayment.setProcessingAttempts(1);
+    stalePayment.setProcessingClaimedAt(java.time.Instant.now().minus(
+        PaymentProcessingService.CLAIM_LEASE.multipliedBy(2)));
+    stalePayment = paymentRepository.save(stalePayment);
+
+    processingRecovery.recoverStalePayments();
+
+    Payment processed = awaitStatus(stalePayment.getId(), PaymentStatus.SUCCESS);
+    assertEquals(2, processed.getProcessingAttempts());
+    RANDOM_API.verify(1, getRequestedFor(urlPathEqualTo("/api/v1.0/random")));
+  }
+
+  @Test
+  void marksStalePaymentFailedWhenProcessingAttemptsAreExhausted() {
+    Payment exhaustedPayment = new Payment();
+    exhaustedPayment.setOrderId(108L);
+    exhaustedPayment.setUserId(42L);
+    exhaustedPayment.setPaymentAmount(new java.math.BigDecimal("22.00"));
+    exhaustedPayment.setStatus(PaymentStatus.PENDING);
+    exhaustedPayment.setTimestamp(java.time.Instant.now().minus(
+        PaymentProcessingService.CLAIM_LEASE.multipliedBy(2)));
+    exhaustedPayment.setProcessingAttempts(PaymentProcessingService.MAX_ATTEMPTS);
+    exhaustedPayment.setProcessingClaimedAt(java.time.Instant.now().minus(
+        PaymentProcessingService.CLAIM_LEASE.multipliedBy(2)));
+    exhaustedPayment = paymentRepository.save(exhaustedPayment);
+
+    processingRecovery.recoverStalePayments();
+
+    Payment failed = paymentRepository.findById(exhaustedPayment.getId()).orElseThrow();
+    assertEquals(PaymentStatus.FAILED, failed.getStatus());
+    assertEquals(PaymentProcessingService.MAX_ATTEMPTS, failed.getProcessingAttempts());
+  }
+
+  private Payment awaitStatus(String paymentId, PaymentStatus expectedStatus)
+      throws InterruptedException {
+    long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+    Payment payment = paymentRepository.findById(paymentId).orElseThrow();
+    while (payment.getStatus() != expectedStatus && System.nanoTime() < deadline) {
+      Thread.sleep(100);
+      payment = paymentRepository.findById(paymentId).orElseThrow();
+    }
+    assertEquals(expectedStatus, payment.getStatus());
+    return payment;
   }
 
   @AfterAll
